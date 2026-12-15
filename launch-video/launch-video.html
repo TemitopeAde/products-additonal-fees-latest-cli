@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Additional Fees — launch video</title>
+<style>
+  :root{
+    --bg:#0c0c10; --ink:#f6f5f2; --mute:#9a99a3; --line:#26262e;
+    --card:#ffffff; --cardInk:#16161a; --cardMute:#6b6b74; --cardLine:#e7e6e3;
+    --accent:#ffb547; --accent2:#5ee0a0;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,"SF Pro Display","Inter","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  #stage{position:relative;width:1920px;height:1080px;overflow:hidden}
+  #glow{position:absolute;width:1400px;height:1400px;border-radius:50%;
+    background:radial-gradient(circle,rgba(255,181,71,.16),rgba(255,181,71,0) 60%);left:260px;top:-200px}
+  #glow2{position:absolute;width:1200px;height:1200px;border-radius:50%;
+    background:radial-gradient(circle,rgba(94,224,160,.10),rgba(94,224,160,0) 60%);left:900px;top:300px}
+  .scene{position:absolute;inset:0;opacity:0}
+  .center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .el{will-change:transform,opacity}
+  .kicker{font-size:30px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);font-weight:600}
+  .h1{font-size:112px;font-weight:700;letter-spacing:-.035em;line-height:1.02}
+  .h2{font-size:76px;font-weight:700;letter-spacing:-.03em;line-height:1.08}
+  .sub{font-size:38px;color:var(--mute);font-weight:400;letter-spacing:-.01em}
+  .accent{color:var(--accent)}
+
+  /* S1 */
+  #s1 .line{font-size:96px;font-weight:700;letter-spacing:-.035em;line-height:1.15;position:relative;display:inline-block}
+  #s1 .strike{position:absolute;left:-6px;right:-6px;top:54%;height:8px;background:var(--accent);border-radius:4px;transform-origin:left center;transform:scaleX(0)}
+
+  /* S2 logo */
+  .logo{width:168px;height:168px;border-radius:44px;background:linear-gradient(145deg,#ffc96f,#ff9f2e);
+    display:flex;align-items:center;justify-content:center;box-shadow:0 30px 80px rgba(255,170,60,.35)}
+  .logo svg{width:96px;height:96px}
+
+  /* S3 scope cards */
+  .cards{display:flex;gap:44px;margin-top:80px}
+  .scope{width:440px;height:330px;border-radius:32px;background:#16161c;border:1px solid var(--line);padding:44px;text-align:left;position:relative}
+  .scope .ic{width:76px;height:76px;border-radius:20px;background:rgba(255,181,71,.14);display:flex;align-items:center;justify-content:center;margin-bottom:34px}
+  .scope .ic svg{width:40px;height:40px;stroke:var(--accent)}
+  .scope h3{font-size:46px;font-weight:700;letter-spacing:-.02em}
+  .scope p{font-size:28px;color:var(--mute);margin-top:12px;line-height:1.35}
+
+  /* S4 chips */
+  #chips{position:absolute;left:0;right:0;top:470px;height:560px}
+  .chip{position:absolute;white-space:nowrap;font-size:27px;padding:16px 26px;border-radius:999px;background:#17171d;border:1px solid #2c2c35;color:#e8e7e3}
+  .chip b{color:var(--accent);font-weight:600;margin-right:10px}
+  .chip.custom{background:rgba(255,181,71,.14);border-color:rgba(255,181,71,.55);color:var(--accent);font-weight:600}
+
+  /* S5 UI mock */
+  .ui{position:absolute;left:760px;top:150px;width:1000px;background:var(--card);color:var(--cardInk);border-radius:28px;
+    box-shadow:0 50px 120px rgba(0,0,0,.55);overflow:hidden}
+  .ui .hd{padding:40px 48px 26px;display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid var(--cardLine)}
+  .ui .hd h4{font-size:36px;font-weight:700;letter-spacing:-.02em}
+  .ui .hd p{font-size:23px;color:var(--cardMute);margin-top:6px}
+  .badge{font-size:20px;font-weight:600;padding:8px 16px;border-radius:999px;background:#f1f0ec;color:#55555c}
+  .badge.ok{background:#dcf7e9;color:#13794a}
+  .row{display:flex;align-items:center;gap:22px;padding:24px 48px;border-bottom:1px solid var(--cardLine)}
+  .cb{width:34px;height:34px;border-radius:9px;border:2.5px solid #c9c8c3;display:flex;align-items:center;justify-content:center;flex:none}
+  .cb svg{width:22px;height:22px;opacity:0}
+  .cb.on{background:#16161a;border-color:#16161a}
+  .cb.on svg{opacity:1}
+  .row .lbl{flex:1;font-size:27px;font-weight:500}
+  .sel{width:220px;font-size:23px;padding:14px 18px;border-radius:12px;border:1.5px solid var(--cardLine);color:#3a3a40;display:flex;justify-content:space-between}
+  .inp{width:160px;font-size:25px;padding:13px 18px;border-radius:12px;border:1.5px solid var(--cardLine);font-variant-numeric:tabular-nums;text-align:right;min-height:56px}
+  .inp.focus{border-color:#16161a;box-shadow:0 0 0 4px rgba(22,22,26,.1)}
+  .ui .ft{padding:28px 48px;display:flex;justify-content:space-between;align-items:center;background:#faf9f6}
+  .ui .ft span{font-size:24px;color:var(--cardMute)}
+  .btn{font-size:24px;font-weight:600;padding:18px 32px;border-radius:14px;background:#16161a;color:#fff}
+  .toast{position:absolute;left:1060px;top:900px;background:#16161a;color:#fff;border:1px solid #33333b;font-size:26px;font-weight:500;
+    padding:22px 32px;border-radius:16px;display:flex;align-items:center;gap:16px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .toast i{width:30px;height:30px;border-radius:50%;background:var(--accent2);display:inline-flex;align-items:center;justify-content:center}
+  .side{position:absolute;left:150px;top:330px;width:560px}
+  .cursor{position:absolute;width:38px;height:38px;left:0;top:0;pointer-events:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}
+
+  /* S6 receipt */
+  .receipt{position:absolute;left:1080px;top:170px;width:640px;background:var(--card);color:var(--cardInk);border-radius:28px;padding:50px 52px;box-shadow:0 50px 120px rgba(0,0,0,.55)}
+  .receipt h5{font-size:30px;font-weight:700;margin-bottom:30px}
+  .rl{display:flex;justify-content:space-between;font-size:27px;padding:15px 0;font-variant-numeric:tabular-nums}
+  .rl .n{color:#3a3a40}
+  .rl.fee .n{color:#16161a}
+  .rl.fee .v{color:#c97a00;font-weight:600}
+  .rl.tot{border-top:2px solid var(--cardLine);margin-top:16px;padding-top:28px;font-size:38px;font-weight:700}
+
+  /* S7 end */
+  .pills{display:flex;gap:20px;margin-top:56px}
+  .pill{font-size:28px;padding:16px 30px;border-radius:999px;border:1px solid #34343d;color:#dcdbd6;background:#141419}
+  .cta{margin-top:64px;font-size:32px;font-weight:600;padding:24px 48px;border-radius:999px;background:var(--accent);color:#1a1205}
+  .by{position:absolute;bottom:70px;left:0;right:0;text-align:center;font-size:26px;color:#6f6e78;letter-spacing:.08em}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="glow"></div><div id="glow2"></div>
+
+  <!-- S1: hook -->
+  <section class="scene center" id="s1">
+    <div class="el line" id="l1">Gift wrapping.<span class="strike" id="k1"></span></div>
+    <div class="el line" id="l2">Express delivery.<span class="strike" id="k2"></span></div>
+    <div class="el line" id="l3">Assembly.<span class="strike" id="k3"></span></div>
+    <div class="el sub" id="l4" style="margin-top:50px;font-size:46px;color:#d8d7d2">Still giving them away for free?</div>
+  </section>
+
+  <!-- S2: reveal -->
+  <section class="scene center" id="s2">
+    <div class="el logo" id="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#1a1205" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M12 7v8M8 11h8"/>
+      </svg>
+    </div>
+    <div class="el h1" id="t2" style="margin-top:56px">Additional Fees</div>
+    <div class="el sub" id="t2s" style="margin-top:20px">Charge for the extras. Right inside Wix Stores.</div>
+  </section>
+
+  <!-- S3: scopes -->
+  <section class="scene center" id="s3">
+    <div class="el kicker" id="s3k">Your fees, your rules</div>
+    <div class="el h2" id="s3h" style="margin-top:24px">Apply fees exactly where they belong.</div>
+    <div class="cards">
+      <div class="el scope" id="c1">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg></div>
+        <h3>Global</h3><p>Added to every order in your store.</p>
+      </div>
+      <div class="el scope" id="c2">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
+        <h3>Category</h3><p>Only for products in a chosen category.</p>
+      </div>
+      <div class="el scope" id="c3">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/></svg></div>
+        <h3>Product</h3><p>Fine-tune fees for a single product.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- S4: presets -->
+  <section class="scene" id="s4">
+    <div class="center" style="position:absolute;left:0;right:0;top:170px">
+      <div class="el h1" id="s4h"><span class="accent" id="n46">46</span> ready-made fees.</div>
+      <div class="el sub" id="s4s" style="margin-top:24px">8 categories, plus custom fees for anything else.</div>
+    </div>
+    <div id="chips"></div>
+  </section>
+
+  <!-- S5: configure -->
+  <section class="scene" id="s5">
+    <div class="side">
+      <div class="el kicker" id="s5k">Set up in seconds</div>
+      <div class="el h2" id="s5h" style="margin-top:22px">Fixed, percentage or per item.</div>
+      <div class="el sub" id="s5s" style="margin-top:26px;font-size:32px;line-height:1.4">Pick a fee, enter an amount and save.</div>
+    </div>
+    <div class="el ui" id="ui">
+      <div class="hd">
+        <div><h4>Fee options</h4><p>Select the fees to apply to every order.</p></div>
+        <div class="badge" id="uibadge">Not saved</div>
+      </div>
+      <div class="row"><div class="cb" id="cb1"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div>
+        <div class="lbl">Premium packaging fee</div><div class="sel">Fixed amount <span>▾</span></div><div class="inp" id="in1"></div></div>
+      <div class="row"><div class="cb" id="cb2"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div>
+        <div class="lbl">Express shipping upgrade fee</div><div class="sel">Percentage <span>▾</span></div><div class="inp" id="in2"></div></div>
+      <div class="row"><div class="cb" id="cb3"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div>
+        <div class="lbl">Assembly fee</div><div class="sel">Per item <span>▾</span></div><div class="inp" id="in3"></div></div>
+      <div class="row" style="opacity:.45"><div class="cb"></div>
+        <div class="lbl">Same-day delivery fee</div><div class="sel">Fixed amount <span>▾</span></div><div class="inp"></div></div>
+      <div class="ft"><span id="uicount">No fees selected.</span><div class="btn el" id="savebtn">Save global fees</div></div>
+    </div>
+    <div class="el toast" id="toast"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0c0c10" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></i>Configuration saved</div>
+    <svg class="cursor el" id="cursor" viewBox="0 0 24 24"><path d="M4 2l16 9.5-7 1.6-3.6 6.9z" fill="#fff" stroke="#16161a" stroke-width="1.4" stroke-linejoin="round"/></svg>
+  </section>
+
+  <!-- S6: checkout -->
+  <section class="scene" id="s6">
+    <div class="side" style="top:340px">
+      <div class="el kicker" id="s6k">At checkout</div>
+      <div class="el h2" id="s6h" style="margin-top:22px">Bigger orders.<br>No extra work.</div>
+    </div>
+    <div class="el receipt" id="rc">
+      <h5>Order summary</h5>
+      <div class="rl el" id="r0"><span class="n">Subtotal</span><span class="v">$120.00</span></div>
+      <div class="rl fee el" id="r1"><span class="n">Premium packaging fee</span><span class="v">+$4.00</span></div>
+      <div class="rl fee el" id="r2"><span class="n">Express shipping (5%)</span><span class="v">+$6.00</span></div>
+      <div class="rl fee el" id="r3"><span class="n">Assembly fee</span><span class="v">+$12.00</span></div>
+      <div class="rl tot el" id="r4"><span>Total</span><span id="tot">$120.00</span></div>
+    </div>
+  </section>
+
+  <!-- S7: end card -->
+  <section class="scene center" id="s7">
+    <div class="el logo" id="elogo" style="width:132px;height:132px;border-radius:36px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#1a1205" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:76px;height:76px">
+        <path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M12 7v8M8 11h8"/>
+      </svg>
+    </div>
+    <div class="el h1" id="et" style="margin-top:44px">Additional Fees</div>
+    <div class="pills">
+      <div class="el pill" id="p1">Global · Category · Product</div>
+      <div class="el pill" id="p2">46 preset fees</div>
+      <div class="el pill" id="p3">20 languages</div>
+      <div class="el pill" id="p4">Free plan available</div>
+    </div>
+    <div class="el cta" id="cta">Install from the Wix App Market</div>
+    <div class="el by" id="by">BY HIKONSULTS</div>
+  </section>
+</div>
+
+<script>
+const DURATION = 34;
+const $ = id => document.getElementById(id);
+const clamp = (x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const p = (t,s,d)=>clamp((t-s)/d);
+const easeOut = x=>1-Math.pow(1-x,3);
+const easeInOut = x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const back = x=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const lerp=(a,b,x)=>a+(b-a)*x;
+
+// element enter/exit: opacity + translateY + optional scale
+function anim(el,t,inAt,{dur=.6,y=40,x=0,s=1,outAt=null,outDur=.4,ease=easeOut}={}){
+  if(typeof el==='string') el=$(el);
+  const a=ease(p(t,inAt,dur));
+  const b=outAt==null?0:easeInOut(p(t,outAt,outDur));
+  const o=a*(1-b);
+  el.style.opacity=o;
+  const sc=lerp(s,1,a);
+  el.style.transform=`translate(${lerp(x,0,a)}px,${lerp(y,0,a)-b*20}px) scale(${sc})`;
+}
+function scene(id,t,a,b,fade=.35){
+  const o=Math.min(p(t,a,fade),1-p(t,b-fade,fade));
+  const el=$(id); el.style.opacity=o; el.style.visibility=o>0?'visible':'hidden';
+}
+
+// chips for S4
+const FEES=[['Packaging','Premium packaging'],['Delivery','Same-day delivery'],['Add-ons','Assembly'],['Protection','Damage protection plan'],
+['Gifting','Greeting card'],['Eco','Recycling service'],['Payment','Cash on delivery'],['Admin','Manual order processing'],
+['Delivery','Express shipping upgrade'],['Add-ons','Engraving / personalization'],['Packaging','Temperature-controlled'],['Protection','Return protection'],
+['Gifting','Premium ribbon / decoration'],['Delivery','Weekend / holiday delivery'],['Payment','Installment processing'],['Add-ons','Installation'],
+['Eco','Eco-donation'],['Admin','Customs brokerage'],['Delivery','Stair carry / lift-gate'],['Packaging','Anti-tamper seal'],['Protection','Priority support']];
+const chipsEl=$('chips'); const chipEls=[];
+const rows=[[0,7],[7,14],[14,21]];
+rows.forEach(([a,b],ri)=>{
+  for(let i=a;i<b;i++){const c=document.createElement('div');c.className='chip el';c.innerHTML=`<b>${FEES[i][0]}</b>${FEES[i][1]}`;chipsEl.appendChild(c);chipEls.push({c,ri,i:i-a});}
+});
+const custom=document.createElement('div');custom.className='chip custom el';custom.textContent='+ Add custom fee';chipsEl.appendChild(custom);
+let layoutDone=false;
+function layoutChips(){
+  // measure and place on 3 rows, each row a long strip that drifts
+  const rowW=[0,0,0];
+  chipEls.forEach(o=>{o.w=o.c.offsetWidth; o.x=rowW[o.ri]; rowW[o.ri]+=o.w+22;});
+  chipEls.forEach(o=>{o.rowW=rowW[o.ri];});
+  layoutDone=true;
+}
+
+function typed(el,str,t,at,cps=10){
+  const n=Math.floor(clamp((t-at)*cps,0,str.length));
+  el.textContent=str.slice(0,n);
+}
+const money=v=>'$'+v.toFixed(2);
+
+function render(t){
+  if(!layoutDone) layoutChips();
+  // background drift
+  $('glow').style.transform=`translate(${Math.sin(t*.25)*120}px,${Math.cos(t*.2)*80}px)`;
+  $('glow2').style.transform=`translate(${Math.cos(t*.22)*-140}px,${Math.sin(t*.18)*90}px)`;
+
+  // S1 0–5
+  scene('s1',t,0,5);
+  [['l1',.3],['l2',.9],['l3',1.5]].forEach(([id,at])=>anim(id,t,at,{y:50}));
+  [['k1',2.4],['k2',2.6],['k3',2.8]].forEach(([id,at])=>{$(id).style.transform=`scaleX(${easeInOut(p(t,at,.4))})`});
+  anim('l4',t,3.2,{y:30});
+
+  // S2 5–9
+  scene('s2',t,4.9,9.2);
+  anim('logo',t,5.1,{y:0,s:.6,dur:.8,ease:back});
+  anim('t2',t,5.6,{y:40,dur:.7});
+  anim('t2s',t,6.1,{y:30,dur:.7});
+
+  // S3 9–14.5
+  scene('s3',t,9,14.6);
+  anim('s3k',t,9.2,{y:20});
+  anim('s3h',t,9.4,{y:30});
+  ['c1','c2','c3'].forEach((id,i)=>anim(id,t,10.1+i*.35,{y:120,dur:.8,ease:back}));
+  // highlight sweep across cards
+  ['c1','c2','c3'].forEach((id,i)=>{
+    const h=Math.max(0,1-Math.abs(t-(12+i*.7))/.5);
+    $(id).style.borderColor=`rgba(255,181,71,${.15+h*.85})`;
+    $(id).style.boxShadow=`0 0 ${h*60}px rgba(255,181,71,${h*.25})`;
+  });
+
+  // S4 14.5–20
+  scene('s4',t,14.4,20.2);
+  anim('s4h',t,14.7,{y:40,dur:.7});
+  anim('s4s',t,15.2,{y:30});
+  $('n46').textContent=Math.round(46*easeOut(p(t,14.7,1.2)));
+  chipEls.forEach(o=>{
+    const dir=o.ri%2?1:-1;
+    const drift=(t-14.5)*38*dir;
+    const startX=(1920-o.rowW)/2+(o.ri===1?-120:o.ri===2?80:0);
+    const a=easeOut(p(t,15.4+o.i*.07+o.ri*.12,.6));
+    o.c.style.left=(startX+o.x+drift)+'px';
+    o.c.style.top=(o.ri*104+20)+'px';
+    o.c.style.opacity=a;
+    o.c.style.transform=`translateY(${(1-a)*40}px)`;
+  });
+  { const a=back(p(t,17.4,.6)); custom.style.left=((1920-custom.offsetWidth)/2)+'px'; custom.style.top='340px';
+    custom.style.opacity=clamp(a); custom.style.transform=`scale(${lerp(.6,1,clamp(a,0,1.2))})`; }
+
+  // S5 20–26.5
+  scene('s5',t,20,26.6);
+  anim('s5k',t,20.2,{y:20});
+  anim('s5h',t,20.4,{y:30});
+  anim('s5s',t,20.7,{y:20});
+  anim('ui',t,20.3,{y:80,dur:.8});
+  const steps=[
+    {cb:'cb1',inp:'in1',val:'$4.00',at:21.3},
+    {cb:'cb2',inp:'in2',val:'5%',at:22.3},
+    {cb:'cb3',inp:'in3',val:'$12.00',at:23.3},
+  ];
+  let checked=0;
+  steps.forEach(s=>{
+    const on=t>=s.at; $(s.cb).classList.toggle('on',on); if(on)checked++;
+    typed($(s.inp),s.val,t,s.at+.25,14);
+    $(s.inp).classList.toggle('focus',t>=s.at+.2&&t<s.at+.95);
+  });
+  $('uicount').textContent=checked===0?'No fees selected.':checked===1?'1 fee will be applied.':`${checked} fees will be applied.`;
+  const saved=t>=24.6;
+  $('uibadge').textContent=saved?'Saved':'Not saved'; $('uibadge').classList.toggle('ok',saved);
+  const press=Math.max(0,1-Math.abs(t-24.5)/.15);
+  $('savebtn').style.transform=`scale(${1-press*.06})`;
+  $('savebtn').textContent=(t>=24.45&&t<24.6)?'Saving…':'Save global fees';
+  anim('toast',t,24.7,{y:40,dur:.5});
+  // cursor path: ui left=760 top=150; rows start y≈ 150+131 ; row height ≈ 84
+  const pts=[[1500,1020,20.8],[812,316,21.2],[812,400,22.2],[812,484,23.2],[1620,812,24.3],[1620,812,26]];
+  let cx=pts[0][0],cy=pts[0][1];
+  for(let i=0;i<pts.length-1;i++){
+    const [x0,y0,t0]=pts[i],[x1,y1,t1]=pts[i+1];
+    if(t>=t0){const k=easeInOut(p(t,t0,Math.min(.55,t1-t0)));cx=lerp(x0,x1,k);cy=lerp(y0,y1,k);}
+  }
+  $('cursor').style.left=cx+'px'; $('cursor').style.top=cy+'px';
+  $('cursor').style.opacity=clamp(p(t,20.8,.3));
+
+  // S6 26.5–30
+  scene('s6',t,26.4,30.4);
+  anim('s6k',t,26.6,{y:20});
+  anim('s6h',t,26.8,{y:30});
+  anim('rc',t,26.6,{y:80,dur:.8});
+  anim('r0',t,27.0,{y:16,dur:.4});
+  anim('r1',t,27.4,{x:40,y:0,dur:.4});
+  anim('r2',t,27.75,{x:40,y:0,dur:.4});
+  anim('r3',t,28.1,{x:40,y:0,dur:.4});
+  anim('r4',t,27.0,{y:16,dur:.4});
+  const total=120+4*easeOut(p(t,27.4,.4))+6*easeOut(p(t,27.75,.4))+12*easeOut(p(t,28.1,.4));
+  $('tot').textContent=money(total);
+
+  // S7 30–34
+  scene('s7',t,30.2,DURATION+1);
+  anim('elogo',t,30.4,{y:0,s:.6,dur:.7,ease:back});
+  anim('et',t,30.7,{y:30,dur:.6});
+  ['p1','p2','p3','p4'].forEach((id,i)=>anim(id,t,31.1+i*.15,{y:24,dur:.5}));
+  anim('cta',t,31.9,{y:20,s:.9,dur:.6,ease:back});
+  anim('by',t,32.3,{y:10,dur:.6});
+  // fade to black at end
+  document.getElementById('stage').style.opacity=1-p(t,DURATION-.5,.5);
+}
+window.render=render; window.DURATION=DURATION;
+
+// Live preview: plays in a loop when opened in a browser (renderer passes ?render)
+if(!location.search.includes('render')){
+  const start=performance.now();
+  const fit=()=>{const s=Math.min(innerWidth/1920,innerHeight/1080);document.body.style.transformOrigin='0 0';
+    document.body.style.transform=`scale(${s})`;document.documentElement.style.overflow='hidden';};
+  addEventListener('resize',fit);fit();
+  (function loop(){render(((performance.now()-start)/1000)%DURATION);requestAnimationFrame(loop)})();
+}else{render(0);}
+</script>
+</body>
+</html>

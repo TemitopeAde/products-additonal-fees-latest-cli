@@ -1,0 +1,44 @@
+{
+  "name": "products-additonal-fees",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "wix app build",
+    "dev": "wix app dev",
+    "env": "wix app env",
+    "generate": "wix app generate",
+    "preview": "wix app preview",
+    "release": "wix app release",
+    "typecheck": "tsc --noEmit",
+    "wix": "wix"
+  },
+  "dependencies": {
+    "@wix/app-management": "^1.0.178",
+    "@wix/categories": "^1.0.237",
+    "@wix/dashboard": "^1.3.48",
+    "@wix/data": "^1.0.558",
+    "@wix/ecom": "^1.0.2770",
+    "@wix/essentials": "^1.0.15",
+    "@wix/members": "^1.0.619",
+    "@wix/stores": "^1.0.1031",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "lucide-react": "^1.92.0",
+    "radix-ui": "^1.8.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tailwind-merge": "^3.7.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.1",
+    "@wix/cli": "^1.2.10",
+    "@wix/cli-zero-config-flow": "^1.0.7",
+    "@wix/custom-extensions": "^1.0.8",
+    "tailwindcss": "^4.3.5",
+    "tw-animate-css": "^1.5.0",
+    "typescript": "~6.0.2"
+  }
+}
