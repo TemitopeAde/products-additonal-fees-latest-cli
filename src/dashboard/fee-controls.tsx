@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Check, ChevronsUpDown } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Check, ChevronsUpDown, SearchIcon } from 'lucide-react';
 
 import { cn } from '../lib/utils.ts';
 import type { FeeType } from './fees-data.ts';
@@ -7,15 +7,6 @@ import { useI18n } from './i18n/index.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Badge } from '../components/ui/badge.tsx';
 import { Input } from '../components/ui/input.tsx';
-import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover.tsx';
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '../components/ui/command.tsx';
 import {
   Select,
   SelectContent,
@@ -149,53 +140,104 @@ export function TargetPicker({
   icon?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const { t } = useI18n();
   const selected = options.find((o) => o.id === value);
 
+  const visible = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return options;
+    return options.filter((o) => (o.name || '').toLowerCase().includes(term));
+  }, [options, search]);
+
+  const setOpenLogged = (next: boolean, reason: string) => {
+    console.log(`[additional-fees] Picker ${next ? 'opened' : 'closed'}`, { placeholder, reason, count: options.length });
+    setOpen(next);
+    if (next) setSearch('');
+  };
+
+  // The list renders in the page right under the button (no floating popover/portal),
+  // so nothing in the Wix dashboard frame can hide or reposition it.
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!wrapperRef.current?.contains(event.target as Node)) setOpenLogged(false, 'click outside');
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenLogged(false, 'escape');
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    console.log('[additional-fees] Picker options', { placeholder, count: options.length });
+  }, [options.length, placeholder]);
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          className="w-full justify-between font-normal sm:w-96"
-        >
-          <span className={cn('flex items-center gap-2 truncate', !selected && 'text-muted-foreground')}>
-            {icon}
-            {selected ? selected.name : placeholder}
-          </span>
-          <ChevronsUpDown className="opacity-50" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
-        <Command>
-          <CommandInput placeholder={searchPlaceholder} />
-          <CommandList>
-            <CommandEmpty>{emptyText}</CommandEmpty>
-            <CommandGroup>
-              {options.map((option) => (
-                <CommandItem
+    <div ref={wrapperRef} className="relative w-full sm:w-96">
+      <Button
+        type="button"
+        variant="outline"
+        role="combobox"
+        aria-expanded={open}
+        className="w-full justify-between font-normal"
+        onClick={() => setOpenLogged(!open, 'button')}
+      >
+        <span className={cn('flex items-center gap-2 truncate', !selected && 'text-muted-foreground')}>
+          {icon}
+          {selected ? selected.name : placeholder}
+        </span>
+        <ChevronsUpDown className="opacity-50" />
+      </Button>
+
+      {open && (
+        <div className="absolute start-0 top-full z-50 mt-1 w-full rounded-md border bg-popover text-popover-foreground shadow-md">
+          <div className="flex h-9 items-center gap-2 border-b px-3">
+            <SearchIcon className="size-4 shrink-0 opacity-50" />
+            <input
+              autoFocus
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={searchPlaceholder}
+              className="flex h-9 w-full bg-transparent text-sm outline-hidden placeholder:text-muted-foreground"
+            />
+          </div>
+          <div role="listbox" className="max-h-[300px] overflow-y-auto p-1">
+            {visible.length === 0 ? (
+              <div className="py-6 text-center text-sm">{emptyText}</div>
+            ) : (
+              visible.map((option) => (
+                <button
                   key={option.id}
-                  value={`${option.name} ${option.id}`}
-                  onSelect={() => {
+                  type="button"
+                  role="option"
+                  aria-selected={value === option.id}
+                  onClick={() => {
+                    console.log('[additional-fees] Picker selected', { id: option.id, name: option.name });
                     onChange(option.id);
-                    setOpen(false);
+                    setOpenLogged(false, 'selected');
                   }}
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:outline-hidden"
                 >
-                  <Check className={cn(value === option.id ? 'opacity-100' : 'opacity-0')} />
+                  <Check className={cn('size-4 shrink-0', value === option.id ? 'opacity-100' : 'opacity-0')} />
                   <span className="truncate">{option.name}</span>
                   {option.configured && (
                     <Badge variant="secondary" className="ms-auto">
                       {t.configuredBadge}
                     </Badge>
                   )}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

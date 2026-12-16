@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Additional Fees — App Market frames</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #ffb547; --ink: #111111; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #222; font-family: Roboto, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .frame { position: relative; width: 1200px; height: 900px; overflow: hidden; background: var(--bg); }
+  .frame.banner { width: 540px; height: 360px; }
+
+  .head { position: absolute; left: 0; right: 0; top: 64px; text-align: center; }
+  .head h2 { font-size: 44px; font-weight: 700; letter-spacing: -0.5px; }
+  .head p { font-size: 20px; margin-top: 12px; opacity: .78; }
+
+  /* App window holding a real screenshot crop */
+  .win { position: absolute; background: #fafafa; border-radius: 14px; overflow: hidden;
+    box-shadow: 0 30px 70px rgba(80, 40, 0, .28), 0 0 0 1px rgba(0,0,0,.06); }
+  .win .bar { height: 30px; background: #fff; border-bottom: 1px solid #ececec; display: flex; align-items: center; gap: 7px; padding: 0 14px; }
+  .win .bar i { width: 10px; height: 10px; border-radius: 50%; background: #e2e2e2; }
+  .win .bar span { margin-left: 10px; font-size: 12px; color: #8a8a8a; }
+  .win .view { position: relative; overflow: hidden; }
+  .win .view img { position: absolute; left: 0; top: 0; display: block; }
+
+  .logo { width: 96px; height: 96px; border-radius: 26px; background: #111; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 16px 40px rgba(80, 40, 0, .25); }
+  .logo svg { width: 54px; height: 54px; }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+  // Screens are 1180 CSS px wide, captured at 2x. crop(x0,y0) is in those CSS px.
+  const SRC = '../screens/';
+  function win({ img, left, top, width, height, x0 = 0, y0 = 0, k, label = 'Additional Fees · Wix dashboard', z = 1 }) {
+    const scale = k ?? width / (1180 - x0 * 2);
+    return `<div class="win" style="left:${left}px;top:${top}px;width:${width}px;z-index:${z}">
+      <div class="bar"><i></i><i></i><i></i><span>${label}</span></div>
+      <div class="view" style="height:${height - 30}px">
+        <img src="${SRC + img}" style="width:${1180 * scale}px;left:${-x0 * scale}px;top:${-y0 * scale}px">
+      </div></div>`;
+  }
+  const head = (h, p) => `<div class="head"><h2>${h}</h2><p>${p}</p></div>`;
+  const logo = `<div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#ffb547" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M12 7v8M8 11h8"/></svg></div>`;
+
+  const frames = {
+    '01-main': `
+      <div style="position:absolute;left:72px;top:0;bottom:0;width:380px;display:flex;flex-direction:column;justify-content:center">
+        ${logo}
+        <h1 style="font-size:64px;font-weight:900;line-height:1;letter-spacing:-1.5px;margin-top:36px">Additional<br>Fees</h1>
+        <p style="font-size:26px;line-height:1.35;margin-top:24px;font-weight:500">Charge for the extras your store already offers.</p>
+        <p style="font-size:20px;line-height:1.45;margin-top:18px;opacity:.75">Packaging, delivery, assembly and more, added to every order, a category or a single product.</p>
+      </div>
+      ${win({ img: 'global.png', left: 470, top: 110, width: 690, height: 820, k: 690 / 1180 })}`,
+
+    '02-category': head('Set fees for a whole category', 'Assembly and heavy-item fees for Furniture only.') +
+      win({ img: 'category.png', left: 90, top: 190, width: 1020, height: 760, x0: 12, y0: 255 }),
+
+    '03-product': head('Or fine-tune a single product', 'Per-item and fixed fees for one bestseller.') +
+      win({ img: 'product.png', left: 90, top: 190, width: 1020, height: 760, x0: 12, y0: 255 }),
+
+    '04-custom': head('46 ready-made fees, plus your own', '8 fee categories. Add a custom fee when none fit.') +
+      win({ img: 'custom.png', left: 140, top: 190, width: 920, height: 760, x0: 12, y0: 398 }),
+
+    '05-overview': head('Every fee rule in one place', 'See, edit or remove what applies to each target.') +
+      win({ img: 'overview.png', left: 90, top: 180, width: 1020, height: 708, x0: 12, y0: 0 }),
+
+    '06-languages': head('Works in 20 languages', 'The dashboard follows your language.') +
+      win({ img: 'lang-fr.png', left: 70, top: 200, width: 640, height: 760, x0: 12, label: 'Français' }) +
+      win({ img: 'lang-ja.png', left: 490, top: 250, width: 640, height: 760, x0: 12, label: '日本語', z: 2 }),
+
+    // App Market banner: no text, no logo, no app name.
+    'banner': win({ img: 'global.png', left: 44, top: 44, width: 540, height: 360, x0: 40, y0: 474, k: 0.47, label: '' }),
+  };
+
+  const only = new URLSearchParams(location.search).get('f');
+  document.getElementById('out').innerHTML = Object.entries(frames)
+    .filter(([id]) => !only || id === only)
+    .map(([id, html]) => `<section class="frame ${id === 'banner' ? 'banner' : ''}" id="f-${id}">${html}</section>`)
+    .join('<div style="height:24px"></div>');
+</script>
+</body>
+</html>

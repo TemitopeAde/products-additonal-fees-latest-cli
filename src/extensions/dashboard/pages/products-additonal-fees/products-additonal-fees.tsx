@@ -1,4 +1,4 @@
-import { type FC, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type FC, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { dashboard } from '@wix/dashboard';
 import {
   CreditCard,
@@ -49,6 +49,7 @@ import { Label } from '../../../../components/ui/label.tsx';
 import { Checkbox } from '../../../../components/ui/checkbox.tsx';
 import { Skeleton } from '../../../../components/ui/skeleton.tsx';
 import { Alert, AlertDescription, AlertTitle } from '../../../../components/ui/alert.tsx';
+import { PortalContainerContext } from '../../../../components/ui/portal-container.tsx';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../components/ui/tabs.tsx';
 import {
   Card,
@@ -138,8 +139,15 @@ const DashboardPage: FC = () => {
     PRODUCT: t.saveProductFees,
   };
 
+  // Popovers/selects/dialogs render here, inside the page, so they keep the app's styles.
+  const [portalContainer, setPortalContainer] = useState<HTMLDivElement | null>(null);
   const [products, setProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
+  // Products and categories load lazily, the first time their tab (or Overview) opens.
+  const [productsStatus, setProductsStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
+  const [categoriesStatus, setCategoriesStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
+  const productsRequest = useRef<Promise<void> | null>(null);
+  const categoriesRequest = useRef<Promise<void> | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>('GLOBAL');
   const [selectedId, setSelectedId] = useState('');
   const [feesConfig, setFeesConfig] = useState<FeeConfig[]>([]);
@@ -157,7 +165,14 @@ const DashboardPage: FC = () => {
     planName: string | null;
     freeTrialAvailable: boolean;
     instanceId: string | null;
+    tier: 'PAID' | 'BASIC';
+    ordersUsed: number;
+    orderLimit: number;
   } | null>(null);
+
+  const isBasicPlan = billingStatus?.tier === 'BASIC';
+  const basicLimitReached =
+    isBasicPlan && billingStatus.ordersUsed >= billingStatus.orderLimit;
 
   const hasGlobalConfig = allConfigs.some((c) => c.targetType === 'GLOBAL');
 
@@ -198,33 +213,48 @@ const DashboardPage: FC = () => {
 
   const loadInitialData = async () => {
     setInitialLoading(true);
-    try {
-      const [productsRes, categoriesRes, billingRes, configs] = await Promise.all([
-        getAllProducts(),
-        getAllStoreCategories(),
-        isPremiumUser(),
-        getFeesConfig(),
-      ]);
-      setBillingStatus({
-        isFree: !!billingRes?.isFree,
-        planName: billingRes?.planName || null,
-        freeTrialAvailable: !!billingRes?.freeTrialAvailable,
-        instanceId: billingRes?.instance?.instanceId || null,
-      });
-      setProducts(productsRes?.items || []);
-      setCategories(categoriesRes || []);
+    // Load each piece independently so one failing call doesn't blank the whole page.
+    console.log('[additional-fees] Loading plan and saved fees…');
+    const [billingRes, configsRes] = await Promise.allSettled([isPremiumUser(), getFeesConfig()]);
 
-      const saved: SavedConfig[] = configs || [];
+    const failures: string[] = [];
+    const reasonOf = (result: PromiseRejectedResult) =>
+      result.reason instanceof Error ? result.reason.message : String(result.reason);
+
+    if (billingRes.status === 'fulfilled') {
+      const billing = billingRes.value;
+      setBillingStatus({
+        isFree: !!billing?.isFree,
+        planName: billing?.planName || null,
+        freeTrialAvailable: !!billing?.freeTrialAvailable,
+        instanceId: billing?.instance?.instanceId || null,
+        tier: billing?.tier === 'PAID' ? 'PAID' : 'BASIC',
+        ordersUsed: Number(billing?.ordersUsed) || 0,
+        orderLimit: Number(billing?.orderLimit) || 3,
+      });
+    } else {
+      failures.push(`plan: ${reasonOf(billingRes)}`);
+    }
+
+    if (configsRes.status === 'fulfilled') {
+      const saved: SavedConfig[] = configsRes.value || [];
       setAllConfigs(saved);
       const global = saved.find((c) => c.targetType === 'GLOBAL');
       setFeesConfig(global?.fees ?? []);
       setCurrentConfigId(global?._id ?? null);
-    } catch (error) {
-      console.error('Failed to load initial data', error);
-      dashboard.showToast({ message: t.toastLoadInitialError, type: 'error' });
-    } finally {
-      setInitialLoading(false);
+    } else {
+      failures.push(`fees: ${reasonOf(configsRes)}`);
     }
+
+    console.log('[additional-fees] Initial load done', {
+      plan: billingRes.status === 'fulfilled' ? billingRes.value : billingRes.reason,
+      savedConfigs: configsRes.status === 'fulfilled' ? configsRes.value?.length ?? 0 : configsRes.reason,
+    });
+    if (failures.length > 0) {
+      console.error('[additional-fees] Failed to load initial data', failures);
+      dashboard.showToast({ message: `${t.toastLoadInitialError} (${failures.join('; ')})`, type: 'error' });
+    }
+    setInitialLoading(false);
   };
 
   const refreshConfigs = async () => {
@@ -259,7 +289,63 @@ const DashboardPage: FC = () => {
     }
   };
 
+  const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+  const ensureProducts = () => {
+    if (productsRequest.current) return productsRequest.current;
+    productsRequest.current = (async () => {
+      setProductsStatus('loading');
+      const started = performance.now();
+      console.log('[additional-fees] Fetching products…');
+      try {
+        const res = await getAllProducts();
+        const items = res?.items || [];
+        console.log('[additional-fees] Products loaded', {
+          count: items.length,
+          catalogVersion: res?.version,
+          ms: Math.round(performance.now() - started),
+        });
+        setProducts(items);
+        setProductsStatus('loaded');
+      } catch (error) {
+        console.error('[additional-fees] Failed to load products', error);
+        setProductsStatus('error');
+        productsRequest.current = null; // allow a retry on the next tab switch
+        dashboard.showToast({ message: `${t.toastLoadInitialError} (products: ${errorMessage(error)})`, type: 'error' });
+      }
+    })();
+    return productsRequest.current;
+  };
+
+  const ensureCategories = () => {
+    if (categoriesRequest.current) return categoriesRequest.current;
+    categoriesRequest.current = (async () => {
+      setCategoriesStatus('loading');
+      const started = performance.now();
+      console.log('[additional-fees] Fetching categories…');
+      try {
+        const res = await getAllStoreCategories();
+        const items = res || [];
+        console.log('[additional-fees] Categories loaded', {
+          count: items.length,
+          ms: Math.round(performance.now() - started),
+        });
+        setCategories(items);
+        setCategoriesStatus('loaded');
+      } catch (error) {
+        console.error('[additional-fees] Failed to load categories', error);
+        setCategoriesStatus('error');
+        categoriesRequest.current = null;
+        dashboard.showToast({ message: `${t.toastLoadInitialError} (categories: ${errorMessage(error)})`, type: 'error' });
+      }
+    })();
+    return categoriesRequest.current;
+  };
+
   const openEditor = async (type: TargetType, id?: string) => {
+    console.log('[additional-fees] Open editor', { type, id });
+    if (type === 'PRODUCT') ensureProducts();
+    if (type === 'CATEGORY') ensureCategories();
     setActiveTab(type);
     setSelectedId(id ?? '');
     if (type === 'GLOBAL' || id) {
@@ -271,8 +357,12 @@ const DashboardPage: FC = () => {
   };
 
   const handleTabChange = (tab: string) => {
+    console.log('[additional-fees] Tab switched', tab);
     if (tab === 'OVERVIEW') {
       setActiveTab('OVERVIEW');
+      // Overview shows product and category names, so it needs both lists.
+      ensureProducts();
+      ensureCategories();
       refreshConfigs();
     } else {
       openEditor(tab as TargetType);
@@ -494,6 +584,9 @@ const DashboardPage: FC = () => {
               </CardDescription>
             </CardHeader>
             <CardContent>
+              {(type === 'CATEGORY' ? categoriesStatus : productsStatus) === 'loading' ? (
+                <Skeleton className="h-9 w-full sm:w-96" />
+              ) : (
               <TargetPicker
                 options={pickerOptions}
                 value={selectedId}
@@ -507,6 +600,7 @@ const DashboardPage: FC = () => {
                 emptyText={type === 'CATEGORY' ? t.noCategoriesFound : t.noProductsFound}
                 icon={type === 'CATEGORY' ? <Tags className="size-4" /> : <Package className="size-4" />}
               />
+              )}
             </CardContent>
           </Card>
         )}
@@ -786,6 +880,7 @@ const DashboardPage: FC = () => {
   );
 
   return (
+    <PortalContainerContext.Provider value={portalContainer}>
     <div dir={dir} lang={language} className="min-h-screen bg-background">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 p-6">
         {/* Header */}
@@ -798,17 +893,41 @@ const DashboardPage: FC = () => {
             <LanguageSwitcher />
             {billingStatus && (
               <Badge variant="outline">
-                {billingStatus.planName || (billingStatus.isFree ? t.freePlan : t.premiumPlan)}
+                {billingStatus.tier === 'PAID' ? t.premiumPlan : t.basicPlan}
               </Badge>
             )}
-            {showFreeTrialButton && (
+            {showFreeTrialButton ? (
               <Button onClick={openFreeTrial}>
                 <Sparkles />
                 {t.startFreeTrial}
               </Button>
+            ) : (
+              isBasicPlan && (
+                <Button onClick={openFreeTrial}>
+                  <Sparkles />
+                  {t.upgrade}
+                </Button>
+              )
             )}
           </div>
         </header>
+
+        {/* Checkouts left this month (Basic) or unlimited (paid) */}
+        {billingStatus && (
+          <Alert variant={basicLimitReached ? 'destructive' : 'default'}>
+            {basicLimitReached ? <TriangleAlert /> : <Receipt />}
+            <AlertTitle>{basicLimitReached ? t.limitReachedTitle : t.usageTitle}</AlertTitle>
+            <AlertDescription>
+              {isBasicPlan
+                ? tf('usageHint', {
+                    left: Math.max(billingStatus.orderLimit - billingStatus.ordersUsed, 0),
+                    limit: billingStatus.orderLimit,
+                  })
+                : t.usageUnlimited}
+              {basicLimitReached && <span className="block">{t.limitReachedDesc}</span>}
+            </AlertDescription>
+          </Alert>
+        )}
 
         {/* Stats */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -828,14 +947,14 @@ const DashboardPage: FC = () => {
             icon={Tags}
             label={t.statCategoryRules}
             value={stats.categoryCount}
-            hint={tf('statOfCategories', { count: categories.length })}
+            hint={categoriesStatus === 'loaded' ? tf('statOfCategories', { count: categories.length }) : ''}
           />
           <StatCard
             loading={initialLoading}
             icon={Package}
             label={t.statProductRules}
             value={stats.productCount}
-            hint={tf('statOfProducts', { count: products.length })}
+            hint={productsStatus === 'loaded' ? tf('statOfProducts', { count: products.length }) : ''}
           />
           <StatCard
             loading={initialLoading}
@@ -915,7 +1034,10 @@ const DashboardPage: FC = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {/* Portal target for popovers, selects and dialogs (keeps them inside the styled page). */}
+      <div ref={setPortalContainer} />
     </div>
+    </PortalContainerContext.Provider>
   );
 };
 

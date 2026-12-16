@@ -6,6 +6,13 @@ export const en: Translations = {
   freePlan: 'Free plan',
   premiumPlan: 'Premium',
   startFreeTrial: 'Start free trial',
+  basicPlan: "Basic plan",
+  upgrade: "Upgrade",
+  usageTitle: "Checkouts with fees this month",
+  usageHint: "{left} of {limit} free test checkouts left this month",
+  usageUnlimited: "Unlimited checkouts with fees",
+  limitReachedTitle: "Monthly limit reached",
+  limitReachedDesc: "Fees are paused at checkout until next month. Upgrade to apply fees to every checkout.",
   languageLabel: 'Language',
 
   statGlobalFees: 'Global fees',

@@ -57,6 +57,13 @@ export interface Translations {
   freePlan: string;
   premiumPlan: string;
   startFreeTrial: string;
+  basicPlan: string;
+  upgrade: string;
+  usageTitle: string;
+  usageHint: string;
+  usageUnlimited: string;
+  limitReachedTitle: string;
+  limitReachedDesc: string;
   languageLabel: string;
 
   // Stat cards

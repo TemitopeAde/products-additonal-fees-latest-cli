@@ -6,11 +6,11 @@ import { billing } from "@wix/app-management";
 import { categories } from '@wix/categories';
 import { currentCart } from '@wix/ecom';
 import { items } from '@wix/data';
+import { BASIC_MONTHLY_CHECKOUT_LIMIT, CONFIG_COLLECTION_NAME, USAGE_TARGET_TYPE, countCheckoutsThisMonth, getPlanTier } from './plan.ts';
 type BillingCycle = 'NO_CYCLE' | 'MONTHLY' | 'YEARLY' | 'ONE_TIME' | 'TWO_YEARS' | 'THREE_YEARS' | 'FOUR_YEARS' | 'FIVE_YEARS';
 // DEV MODE FLAG - Set to true to unlock all premium features for testing
 // Set this back to false when done testing
 const DEV_MODE = false;
-const CONFIG_COLLECTION_NAME = '@hi-konsult/products-additonal-fees/ProductsSetup';
 const stripRichContent = (content: any): string => {
     if (!content)
         return '';
@@ -52,8 +52,11 @@ export const getAllProducts = async (options?: {
         const limit = options?.limit || 1000; // No limit restriction, default to 1000
         const skip = options?.skip || 0;
         const collectionId = options?.collectionId;
+        const started = Date.now();
+        console.log('[getAllProducts] start', { limit, skip, collectionId });
         const elevatedGetCatalogVersion = auth.elevate(catalogVersioning.getCatalogVersion);
         const catalogVersionResponse = await elevatedGetCatalogVersion();
+        console.log('[getAllProducts] catalog version', catalogVersionResponse.catalogVersion);
         if (catalogVersionResponse.catalogVersion === 'V3_CATALOG') {
             try {
                 const elevatedQueryProducts = auth.elevate(productsV3.queryProducts);
@@ -76,6 +79,7 @@ export const getAllProducts = async (options?: {
                 while (hasMorePages) {
                     const resultsV3 = await queryBuilder.find();
                     allItems.push(...resultsV3.items);
+                    console.log('[getAllProducts] V3 page', { pageItems: resultsV3.items.length, total: allItems.length });
                     // Check if there are more pages using cursor
                     if (resultsV3.cursors?.next) {
                         queryBuilder = queryBuilder.skipTo(resultsV3.cursors.next);
@@ -173,6 +177,7 @@ export const getAllProducts = async (options?: {
                     };
                 });
                 const paginatedItems = transformedItems.slice(skip, skip + limit);
+                console.log('[getAllProducts] V3 done', { total: transformedItems.length, returned: paginatedItems.length, ms: Date.now() - started });
                 return {
                     version: 'v3',
                     items: paginatedItems,
@@ -184,7 +189,7 @@ export const getAllProducts = async (options?: {
                 };
             }
             catch (v3Error) {
-                console.warn('V3 catalog query failed, falling back to V1:', v3Error);
+                console.warn('[getAllProducts] V3 query failed, falling back to V1:', v3Error);
             }
         }
         // Use V1 catalog (either explicitly V1 or as fallback)
@@ -203,6 +208,7 @@ export const getAllProducts = async (options?: {
             allProducts = allProducts.filter((product: any) => product.collectionIds?.includes(collectionId));
         }
         const paginatedItems = allProducts.slice(skip, skip + limit);
+        console.log('[getAllProducts] V1 done', { total: allProducts.length, returned: paginatedItems.length, ms: Date.now() - started });
         return {
             version: 'v1',
             items: paginatedItems,
@@ -215,7 +221,7 @@ export const getAllProducts = async (options?: {
     }
     catch (error) {
         console.error('Error querying all products:', error);
-        throw new Error('Failed to query products.');
+        throw new Error(`Failed to query products: ${error instanceof Error ? error.message : String(error)}`);
     }
 };
 const normalizeV3Product = (product: any) => {
@@ -409,44 +415,46 @@ export const getUpgradeUrl = async (
 export const isPremiumUser = async () => {
     try {
         const elevatedGetAppInstance = auth.elevate(appInstances.getAppInstance);
-        const response = await elevatedGetAppInstance();
-        const isFree = !!response?.instance?.isFree;
-        const freeTrialAvailable = !!response?.instance?.freeTrialAvailable;
-        // Check if there's an active trial by checking the status
-        const billing: any = response?.instance?.billing;
-        const planName = billing?.planName || (response?.instance as any)?.planName || null;
+        const [response, ordersUsed] = await Promise.all([
+            elevatedGetAppInstance(),
+            countCheckoutsThisMonth().catch((error) => {
+                console.error('Error counting monthly checkouts:', error);
+                return 0;
+            }),
+        ]);
+        const instance: any = response?.instance;
+        const billing: any = instance?.billing;
+        const tier = DEV_MODE ? 'PAID' : getPlanTier(instance);
         const trialStatus = billing?.freeTrialInfo?.status;
-        const trialEndDate = billing?.freeTrialInfo?.endDate;
-        // Trial is active if status is explicitly 'active' or 'ACTIVE'
-        const hasActiveTrial = trialStatus?.toLowerCase() === 'active';
-        // User is premium if:
-        // 1. App is paid (isFree === false), OR
-        // 2. There's an active trial (status === 'active'), OR
-        // 3. DEV_MODE is enabled
-        const isPremium = DEV_MODE || !isFree || hasActiveTrial;
+        const hasActiveTrial = ['in_progress', 'active'].includes(String(trialStatus ?? '').toLowerCase());
         return {
-            isPremium,
-            isFree: DEV_MODE ? false : isFree, // Report as not free in dev mode to bypass frontend checks
+            tier,
+            isPremium: tier === 'PAID',
+            isFree: tier !== 'PAID',
             hasActiveTrial,
-            freeTrialAvailable,
-            planName,
+            freeTrialAvailable: !!instance?.freeTrialAvailable,
+            planName: billing?.packageName || instance?.planName || null,
             trialStatus: trialStatus || null,
-            trialEndDate: trialEndDate || null,
-            instance: response?.instance,
-            dev: DEV_MODE // Add dev flag to the response
+            trialEndDate: billing?.freeTrialInfo?.endDate || null,
+            ordersUsed,
+            orderLimit: BASIC_MONTHLY_CHECKOUT_LIMIT,
+            instance,
+            dev: DEV_MODE
         };
     }
     catch (error) {
         console.error('Error checking premium status:', error);
-        // Default to free if there's an error
         return {
-            isPremium: DEV_MODE, // Still allow premium features in dev mode even on error
-            isFree: DEV_MODE ? false : true,
+            tier: DEV_MODE ? 'PAID' : 'BASIC',
+            isPremium: DEV_MODE,
+            isFree: !DEV_MODE,
             hasActiveTrial: false,
             freeTrialAvailable: false,
             planName: null,
             trialStatus: null,
             trialEndDate: null,
+            ordersUsed: 0,
+            orderLimit: BASIC_MONTHLY_CHECKOUT_LIMIT,
             instance: null,
             dev: DEV_MODE
         };
@@ -454,9 +462,11 @@ export const isPremiumUser = async () => {
 };
 export const getAllStoreCategories = async () => {
     try {
+        const started = Date.now();
+        console.log('[getAllStoreCategories] start');
         const elevatedGetCatalogVersion = auth.elevate(catalogVersioning.getCatalogVersion);
         const catalogVersionResponse = await elevatedGetCatalogVersion();
-        console.log(catalogVersionResponse);
+        console.log('[getAllStoreCategories] catalog version', catalogVersionResponse.catalogVersion);
         if (catalogVersionResponse.catalogVersion === 'V3_CATALOG') {
             try {
                 const elevatedQueryCategories = auth.elevate(categories.queryCategories);
@@ -482,49 +492,45 @@ export const getAllStoreCategories = async () => {
                         numberOfProducts: category.numberOfProducts || 0
                     };
                 });
+                console.log('[getAllStoreCategories] V3 done', { count: transformedCategories.length, ms: Date.now() - started });
                 return transformedCategories;
             }
             catch (err) {
                 console.error('Error fetching V3 categories:', err);
-                return [];
+                throw err;
             }
         }
         else {
             const elevatedQueryCollections = auth.elevate(collections.queryCollections);
-            const response = await elevatedQueryCollections().find();
-            const collectionsWithCounts = await Promise.all(response.items.map(async (collection) => {
-                try {
-                    if (collection._id) {
-                        const elevatedQueryProducts = auth.elevate(products.queryProducts);
-                        // Fetch all products and filter manually since collectionIds field is not queryable
-                        let allProducts: any[] = [];
-                        let queryV1 = elevatedQueryProducts().limit(100);
-                        let resultsV1 = await queryV1.find();
-                        allProducts = allProducts.concat(resultsV1.items);
-                        while (resultsV1.hasNext()) {
-                            resultsV1 = await resultsV1.next();
-                            allProducts = allProducts.concat(resultsV1.items);
-                        }
-                        // Filter products by collection manually
-                        const filteredProducts = allProducts.filter((product: any) => product.collectionIds?.includes(collection._id));
-                        return {
-                            ...collection,
-                            numberOfProducts: filteredProducts.length,
-                        };
-                    }
-                    return collection;
+            const response = await elevatedQueryCollections().limit(100).find();
+            console.log('[getAllStoreCategories] V1 collections', response.items.length);
+            // Fetch all products once and count per collection (it used to refetch every product for each collection).
+            const elevatedQueryProducts = auth.elevate(products.queryProducts);
+            let allProducts: any[] = [];
+            let resultsV1 = await elevatedQueryProducts().limit(100).find();
+            allProducts = allProducts.concat(resultsV1.items);
+            while (resultsV1.hasNext()) {
+                resultsV1 = await resultsV1.next();
+                allProducts = allProducts.concat(resultsV1.items);
+            }
+            const counts = new Map<string, number>();
+            for (const product of allProducts) {
+                for (const id of (product as any).collectionIds ?? []) {
+                    counts.set(id, (counts.get(id) ?? 0) + 1);
                 }
-                catch (error) {
-                    console.error(`Error counting products for collection ${collection._id}:`, error);
-                    return collection;
-                }
+            }
+            const collectionsWithCounts = response.items.map((collection) => ({
+                ...collection,
+                numberOfProducts: collection._id ? counts.get(collection._id) ?? 0 : 0,
             }));
+            console.log('[getAllStoreCategories] V1 done', { count: collectionsWithCounts.length, products: allProducts.length, ms: Date.now() - started });
             return collectionsWithCounts;
         }
     }
     catch (error) {
         console.error('Error in getAllStoreCategories:', error);
-        return []; // Return empty array instead of throwing
+        // Surface the cause so the dashboard can show why the list is empty.
+        throw new Error(`Failed to load categories: ${error instanceof Error ? error.message : String(error)}`);
     }
 };
 export const getProductsByCollection = async (collectionId: string, options?: {
@@ -839,6 +845,10 @@ export const getFeesConfig = async (targetType?: 'PRODUCT' | 'CATEGORY' | 'GLOBA
         let query = elevatedQuery(CONFIG_COLLECTION_NAME);
         if (targetType) {
             query = query.eq("targetType", targetType);
+        }
+        else {
+            // Usage rows (order counters) share this collection; they aren't fee configs.
+            query = query.ne("targetType", USAGE_TARGET_TYPE);
         }
         if (targetId) {
             query = query.eq("targetId", targetId);
