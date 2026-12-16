@@ -78,4 +78,14 @@
   body {
     @apply bg-background text-foreground antialiased;
   }
+  /* No up/down arrows on number inputs (fee amounts). */
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
 }

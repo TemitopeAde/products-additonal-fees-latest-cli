@@ -50,13 +50,19 @@ import { Checkbox } from '../../../../components/ui/checkbox.tsx';
 import { Skeleton } from '../../../../components/ui/skeleton.tsx';
 import { Alert, AlertDescription, AlertTitle } from '../../../../components/ui/alert.tsx';
 import { PortalContainerContext } from '../../../../components/ui/portal-container.tsx';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../../../../components/ui/dialog.tsx';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../components/ui/tabs.tsx';
 import {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from '../../../../components/ui/card.tsx';
@@ -141,6 +147,8 @@ const DashboardPage: FC = () => {
 
   // Popovers/selects/dialogs render here, inside the page, so they keep the app's styles.
   const [portalContainer, setPortalContainer] = useState<HTMLDivElement | null>(null);
+  // The fee form opens in a modal for the selected target (global, a category or a product).
+  const [editorOpen, setEditorOpen] = useState(false);
   const [products, setProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   // Products and categories load lazily, the first time their tab (or Overview) opens.
@@ -148,7 +156,7 @@ const DashboardPage: FC = () => {
   const [categoriesStatus, setCategoriesStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
   const productsRequest = useRef<Promise<void> | null>(null);
   const categoriesRequest = useRef<Promise<void> | null>(null);
-  const [activeTab, setActiveTab] = useState<TabId>('GLOBAL');
+  const [activeTab, setActiveTab] = useState<TabId>('OVERVIEW');
   const [selectedId, setSelectedId] = useState('');
   const [feesConfig, setFeesConfig] = useState<FeeConfig[]>([]);
   const [allConfigs, setAllConfigs] = useState<SavedConfig[]>([]);
@@ -184,6 +192,9 @@ const DashboardPage: FC = () => {
 
   useEffect(() => {
     loadInitialData();
+    // Overview is the default tab and shows product/category names.
+    ensureProducts();
+    ensureCategories();
   }, []);
 
   const stats = useMemo(() => {
@@ -342,6 +353,15 @@ const DashboardPage: FC = () => {
     return categoriesRequest.current;
   };
 
+  /** Switch tab without opening the form. */
+  const selectTab = (type: TargetType) => {
+    if (type === 'PRODUCT') ensureProducts();
+    if (type === 'CATEGORY') ensureCategories();
+    setActiveTab(type);
+    setSelectedId('');
+  };
+
+  /** Open the fee form modal for a target, loading its saved fees. */
   const openEditor = async (type: TargetType, id?: string) => {
     console.log('[additional-fees] Open editor', { type, id });
     if (type === 'PRODUCT') ensureProducts();
@@ -349,12 +369,14 @@ const DashboardPage: FC = () => {
     setActiveTab(type);
     setSelectedId(id ?? '');
     if (type === 'GLOBAL' || id) {
+      setEditorOpen(true);
       await loadFees(type, id);
     } else {
       setFeesConfig([]);
       setCurrentConfigId(null);
     }
   };
+
 
   const handleTabChange = (tab: string) => {
     console.log('[additional-fees] Tab switched', tab);
@@ -365,7 +387,7 @@ const DashboardPage: FC = () => {
       ensureCategories();
       refreshConfigs();
     } else {
-      openEditor(tab as TargetType);
+      selectTab(tab as TargetType);
     }
   };
 
@@ -446,7 +468,9 @@ const DashboardPage: FC = () => {
         fees: feesWithLabels,
       });
       dashboard.showToast({ message: t.toastSaveSuccess, type: 'success' });
-      await Promise.all([loadFees(activeTab, selectedId || undefined), refreshConfigs()]);
+      setEditorOpen(false);
+      setShowErrors(false);
+      await refreshConfigs();
     } catch (error) {
       console.error('Failed to save configuration', error);
       dashboard.showToast({ message: t.toastSaveError, type: 'error' });
@@ -467,6 +491,7 @@ const DashboardPage: FC = () => {
       if (isOpenInEditor) {
         setFeesConfig([]);
         setCurrentConfigId(null);
+        setEditorOpen(false);
       }
       await refreshConfigs();
       setDeleteTarget(null);
@@ -605,26 +630,48 @@ const DashboardPage: FC = () => {
           </Card>
         )}
 
-        {(type === 'GLOBAL' || selectedId) && (
-          <Card className="gap-0 pb-0">
-            <CardHeader className="border-b pb-6">
+        {type === 'GLOBAL' && (
+          <Card>
+            <CardHeader>
               <CardTitle>{t.feeOptionsTitle}</CardTitle>
-              <CardDescription>
-                {type === 'GLOBAL'
-                  ? t.feeOptionsDescGlobal
-                  : tf('feeOptionsDescTarget', { name: getTargetName(type, selectedId) })}
-              </CardDescription>
-              <CardAction className="flex items-center gap-2">
-                {currentConfigId ? (
-                  <Badge variant="secondary">{t.badgeSaved}</Badge>
-                ) : (
-                  <Badge variant="outline">{t.badgeNotSaved}</Badge>
-                )}
-                <Badge variant="outline">{tf('badgeEnabledCount', { count: enabledCount })}</Badge>
-              </CardAction>
+              <CardDescription>{t.feeOptionsDescGlobal}</CardDescription>
             </CardHeader>
-
             <CardContent>
+              <Button onClick={() => openEditor('GLOBAL')}>
+                {hasGlobalConfig ? <Pencil /> : <Plus />}
+                {hasGlobalConfig ? t.reviewGlobalFees : t.configureGlobalFees}
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    );
+  };
+
+  /** Fee form shown in the modal, for the target in activeTab/selectedId. */
+  const renderFeeForm = () => {
+    if (activeTab === 'OVERVIEW') return null;
+    const type: TargetType = activeTab;
+    return (
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 p-0 sm:max-w-3xl" closeLabel={t.cancelButton}>
+        <DialogHeader className="border-b p-6 pe-12">
+          <DialogTitle>{t.feeOptionsTitle}</DialogTitle>
+          <DialogDescription>
+            {type === 'GLOBAL'
+              ? t.feeOptionsDescGlobal
+              : tf('feeOptionsDescTarget', { name: getTargetName(type, selectedId) })}
+          </DialogDescription>
+          <div className="flex flex-wrap items-center gap-2">
+            {currentConfigId ? (
+              <Badge variant="secondary">{t.badgeSaved}</Badge>
+            ) : (
+              <Badge variant="outline">{t.badgeNotSaved}</Badge>
+            )}
+            <Badge variant="outline">{tf('badgeEnabledCount', { count: enabledCount })}</Badge>
+          </div>
+        </DialogHeader>
+
+        <div className="flex-1 overflow-y-auto px-6">
               {feesLoading ? (
                 <div className="flex flex-col gap-3 py-6">
                   {Array.from({ length: 6 }).map((_, i) => (
@@ -736,9 +783,9 @@ const DashboardPage: FC = () => {
                   </AccordionItem>
                 </Accordion>
               )}
-            </CardContent>
+        </div>
 
-            <CardFooter className="sticky bottom-0 flex-wrap justify-between gap-3 rounded-b-xl border-t bg-card py-4">
+        <DialogFooter className="flex-wrap items-center justify-between gap-3 border-t px-6 py-4 sm:justify-between">
               <p className="text-sm text-muted-foreground">
                 {enabledCount === 0
                   ? t.noFeesSelected
@@ -772,10 +819,8 @@ const DashboardPage: FC = () => {
                   {saving ? t.savingButton : saveTargetLabels[type]}
                 </Button>
               </div>
-            </CardFooter>
-          </Card>
-        )}
-      </div>
+        </DialogFooter>
+      </DialogContent>
     );
   };
 
@@ -1004,6 +1049,10 @@ const DashboardPage: FC = () => {
           </Tabs>
         )}
       </div>
+
+      <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
+        {renderFeeForm()}
+      </Dialog>
 
       <AlertDialog
         open={deleteTarget !== null}
