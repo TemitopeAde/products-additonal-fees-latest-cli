@@ -34,6 +34,7 @@ import {
 } from '../../../../dashboard/fee-controls.tsx';
 import { I18nProvider, useI18n } from '../../../../dashboard/i18n/index.tsx';
 import { LanguageSwitcher } from '../../../../dashboard/language-switcher.tsx';
+import { OnboardingChecklist, type ChecklistStep } from '../../../../dashboard/onboarding-checklist.tsx';
 import {
   getAllProducts,
   getAllStoreCategories,
@@ -505,6 +506,39 @@ const DashboardPage: FC = () => {
 
   const enabledCount = feesConfig.filter((f) => f.enabled).length;
   const customFees = feesConfig.filter(isCustomFee);
+
+  // Getting-started checklist: steps tick off automatically from the app's data where possible.
+  const checklistSteps: ChecklistStep[] = [
+    {
+      id: 'first-fee',
+      title: t.stepFeeTitle,
+      description: t.stepFeeDesc,
+      done: allConfigs.length > 0,
+      action: { label: t.configureGlobalFees, onClick: () => openEditor('GLOBAL') },
+    },
+    {
+      id: 'target',
+      title: t.stepTargetTitle,
+      description: t.stepTargetDesc,
+      done: allConfigs.some((c) => c.targetType === 'CATEGORY' || c.targetType === 'PRODUCT'),
+      manual: true,
+      action: { label: t.stepTargetAction, onClick: () => selectTab('PRODUCT') },
+    },
+    {
+      id: 'test',
+      title: t.stepTestTitle,
+      description: t.stepTestDesc,
+      done: (billingStatus?.ordersUsed ?? 0) > 0,
+      manual: true,
+    },
+    {
+      id: 'upgrade',
+      title: t.stepUpgradeTitle,
+      description: t.stepUpgradeDesc,
+      done: billingStatus?.tier === 'PAID',
+      action: { label: t.upgrade, onClick: openFreeTrial },
+    },
+  ];
 
   // ---------- Render helpers ----------
 
@@ -1049,6 +1083,10 @@ const DashboardPage: FC = () => {
           </Tabs>
         )}
       </div>
+
+      {!initialLoading && billingStatus && (
+        <OnboardingChecklist scope={billingStatus.instanceId || 'default'} steps={checklistSteps} />
+      )}
 
       <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
         {renderFeeForm()}
