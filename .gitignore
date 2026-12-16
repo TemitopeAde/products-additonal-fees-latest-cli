@@ -21,3 +21,6 @@ npm-debug.log*
 .DS_Store
 .idea/
 outx
+
+launch-video/
+marketing/
